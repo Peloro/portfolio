@@ -19,12 +19,13 @@ const { t } = Astro.props;
       </ul>
     </div>
     </div>
-    <svg class="infield" viewBox="0 0 400 400" aria-hidden="true">
-      <path class="line" pathLength="1" d="M200 376L20 196A255 255 0 0 1 380 196Z" />
-      <path class="line" pathLength="1" d="M200 376L290 286L200 196L110 286Z" />
-      <path class="line" pathLength="1" d="M89 265A126 126 0 0 1 311 265" />
-      <circle class="line" pathLength="1" cx="200" cy="286" r="13" />
-      {[[200, 376], [290, 286], [200, 196], [110, 286]].map(([x, y]) => <path class="base" d={`M${x} ${y - 9}l9 9l-9 9l-9-9Z`} />)}
+    {/* Real proportions, 0.77 units per foot: bases 90 ft, foul lines 330 ft, center field 400 ft. */}
+    <svg class="infield" viewBox="0 50 400 342" aria-hidden="true">
+      <path class="line" pathLength="1" d="M200 376L20 196A190 190 0 0 1 380 196Z" />
+      <path class="line" pathLength="1" d="M200 376L249 327L200 278L151 327Z" />
+      <path class="line" pathLength="1" d="M130.5 306.5A73 73 0 0 1 269.5 306.5" />
+      <circle class="line" pathLength="1" cx="200" cy="329" r="7" />
+      {[[200, 376], [249, 327], [200, 278], [151, 327]].map(([x, y]) => <path class="base" d={`M${x} ${y - 9}l9 9l-9 9l-9-9Z`} />)}
       <path class="aim" />
     </svg>
   </div>
@@ -35,8 +36,8 @@ const { t } = Astro.props;
   const svg = document.querySelector<SVGSVGElement>('.infield');
   const NS = 'http://www.w3.org/2000/svg';
   const [HX, HY] = [200, 376];
-  const ROUTE = [[290, 286], [200, 196], [110, 286], [200, 376]];
-  const FENCE = 255; // outfield arc radius around home plate
+  const ROUTE = [[249, 327], [200, 278], [151, 327], [200, 376]];
+  const FENCE = { x: 200, y: 257, r: 190 }; // circle the outfield arc belongs to
 
   if (svg && matchMedia('(prefers-reduced-motion: no-preference)').matches) {
     const bases = [...svg.querySelectorAll<SVGPathElement>('.base')];
@@ -60,7 +61,7 @@ const { t } = Astro.props;
       const dy = HY - y;
       const distance = Math.hypot(dx, dy);
       const fair = dy > 0 && Math.abs(dx) <= dy;
-      const reached = !fair ? 0 : distance > FENCE ? 4 : distance > 150 ? 2 : 1;
+      const reached = !fair ? 0 : Math.hypot(x - FENCE.x, y - FENCE.y) > FENCE.r ? 4 : distance > 170 ? 2 : 1;
       const flight = 450 + distance * 2.2;
       const parts: SVGElement[] = [];
       const work: Animation[] = [];
@@ -106,7 +107,7 @@ const { t } = Astro.props;
     // One play on its own once the entrance is over, so visitors see the field can be used.
     // shortcut: fixed delay matched to Crew's hero timing (~6.5s), tie it to Crew's end if that timing changes.
     const entrance = document.documentElement.classList.contains('building') ? 7200 : 1200;
-    setTimeout(() => !played && svg.getClientRects().length && hit(292, 92), entrance);
+    setTimeout(() => !played && svg.getClientRects().length && hit(300, 72), entrance);
   }
 </script>
 
