@@ -1,0 +1,362 @@
+---
+// Builds each screen in front of the visitor: the opening one at full pace, the rest quickly, so nobody waits to read.
+// Every kind of element has its own job: headings are typed, paragraphs sketched, images tiled, buttons stamped, panels measured and opened, lists put together piece by piece.
+// In the hero the diamonds finish by stopping where the infield bases are.
+// Without JavaScript or with reduced motion the page is simply there.
+---
+<script>
+  import { FORWARD, freeSpot, plan, readingOrder } from '../scripts/build.js';
+
+  const STAGES = '.stage, .body > section, .body > figure';
+  // Elements built as one piece; anything else is a wrapper to look into.
+  const PIECE = 'h1, h2, h3, h4, p, ul, dl, table, li, a, button, img, figcaption, .panel, .board, .screen, .photo, [data-whole]';
+  const NS = 'http://www.w3.org/2000/svg';
+  const LANDING = 1300;
+  // Milliseconds a diamond takes to leave the screen once its last job is done.
+  const EXIT = 450;
+  // How far a resting diamond (8px from centre to tip) stands from the text it just worked on.
+  const CLEAR = 14;
+  const root = document.documentElement;
+  const stages = [...document.querySelectorAll<HTMLElement>(STAGES)];
+
+  type Box = { x: number; y: number; w: number; h: number };
+  type Job = {
+    element: HTMLElement;
+    box: Box;
+    site: SVGElement;
+    /** Animates from `from` to `to`, given as shares of this job's time; may run past 1. */
+    run: (target: Element, frames: Keyframe[], from: number, to: number, easing?: string) => void;
+  };
+  /** Where the diamond is, as [share of the job's time, x, y]. */
+  type Route = [number, number, number][];
+
+  const piecesOf = (element: Element): HTMLElement[] =>
+    [...element.children].flatMap((child) =>
+      child.matches('.sr-only, script') ? [] : child.matches(PIECE) ? [child as HTMLElement] : piecesOf(child));
+
+  function draw(parent: Element, name: string, attributes: Record<string, string | number>) {
+    const node = document.createElementNS(NS, name);
+    for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, String(value));
+    return parent.appendChild(node) as SVGElement;
+  }
+
+  function contentRange(element: Element) {
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    return range;
+  }
+
+  // Text and list items are measured by their content: items often sit flush, so their own edges would cut the neighbour.
+  const boxOf = (element: Element) =>
+    element.matches('h1, h2, h3, h4, p, li') ? contentRange(element).getBoundingClientRect() : element.getBoundingClientRect();
+
+  /** Lines of text as the browser wrapped them, relative to the element. */
+  function linesOf(element: Element) {
+    const origin = element.getBoundingClientRect();
+    const lines: { left: number; right: number; top: number; bottom: number }[] = [];
+    for (const rect of contentRange(element).getClientRects()) {
+      if (rect.width < 2) continue;
+      const line = { left: rect.left - origin.left, right: rect.right - origin.left, top: rect.top - origin.top, bottom: rect.bottom - origin.top };
+      const last = lines.at(-1);
+      if (last && line.top < (last.top + last.bottom) / 2) {
+        last.left = Math.min(last.left, line.left);
+        last.right = Math.max(last.right, line.right);
+      } else lines.push(line);
+    }
+    return lines;
+  }
+
+  /** The diamond is the cursor: letters appear behind it, line by line. */
+  function type({ element, box, site, run }: Job): Route {
+    const origin = element.getBoundingClientRect();
+    const { width, height } = origin;
+    const lines = linesOf(element);
+    // Right edge of every letter, per line: even steps would cut wide letters in half.
+    const stops: number[][] = lines.map(() => []);
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    const letter = document.createRange();
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      for (let i = 0; i < node.textContent!.length; i += 1) {
+        if (!node.textContent![i].trim()) continue;
+        letter.setStart(node, i);
+        letter.setEnd(node, i + 1);
+        const rect = letter.getBoundingClientRect();
+        const line = lines.findIndex((l) => rect.top + rect.height / 2 - origin.top < l.bottom);
+        stops[line === -1 ? lines.length - 1 : line].push(Math.ceil(rect.right - origin.left) + 1);
+      }
+    }
+    // The clip follows the text, not the empty width of the block.
+    const textWidth = Math.max(...lines.map((line) => line.right));
+    const order = readingOrder(lines.map((line) => line.bottom), Math.min(width, textWidth), height, stops.map((row) => (row.length ? row : 1)));
+    run(element, order, 0, 1);
+    // The classic bar stands at the edge of what is written, stop for stop, then blinks a few times and goes.
+    const caret = draw(site, 'rect', { class: 'caret', width: 2, height: lines[0].bottom - lines[0].top });
+    let row = -1;
+    const moves = order.map(({ offset, clipPath }) => {
+      // The 7th number of readingOrder's polygon is the edge of what is uncovered; -8 opens a new row.
+      const edge = String(clipPath).match(/-?[\d.]+(?=px)/g)!.map(Number)[6];
+      if (edge === -8) row += 1;
+      const line = lines[row];
+      const x = edge === -8 ? line.left : Math.min(edge, line.right);
+      return { offset, easing: 'step-end', transform: `translate(${box.x + 4 + x}px, ${box.y + 2 + line.top}px)` };
+    });
+    run(caret, moves, 0, 1);
+    const blink = (at: number, opacity: number) => ({ offset: at / 1.6, opacity, easing: 'step-end' });
+    run(caret, [blink(0, 0), blink(0.001, 1), blink(1.1, 0), blink(1.2, 1), blink(1.3, 0), blink(1.4, 1), blink(1.5, 0), blink(1.6, 0)], 0, 1.6);
+    return lines.flatMap((line, i): Route => {
+      const y = box.y + 2 + (line.top + line.bottom) / 2;
+      return [
+        [i / lines.length, box.x + 4 + line.left, y],
+        [i === lines.length - 1 ? 1 : (i + FORWARD) / lines.length, box.x + 4 + textWidth + CLEAR, y],
+      ];
+    });
+  }
+
+  /** Grey lines go down in a zigzag, then the real text takes their place. */
+  function sketch({ element, box, site, run }: Job): Route {
+    const lines = linesOf(element);
+    const drawn = 0.65;
+    run(element, [{ clipPath: 'inset(-8px -8px 100%)' }, { clipPath: 'inset(-8px)' }], drawn, 1.3, 'ease-in-out');
+    const route = lines.flatMap((line, i): Route => {
+      const from = (i / lines.length) * drawn;
+      const to = ((i + 1) / lines.length) * drawn;
+      const x = box.x + 4 + line.left;
+      const y = box.y + 2 + (line.top + line.bottom) / 2;
+      const width = line.right - line.left;
+      const bar = draw(site, 'rect', { class: 'bar', x, y: y - 4, width, height: 8, rx: 2 });
+      const hidden = i % 2 ? 'inset(0 0 0 100%)' : 'inset(0 100% 0 0)';
+      run(bar, [{ clipPath: hidden }, { clipPath: 'inset(0)' }], from, to);
+      const gone = drawn + ((i + 0.5) / lines.length) * (1.3 - drawn);
+      run(bar, [{ opacity: 1 }, { opacity: 0 }], gone - 0.1, gone);
+      return i % 2 ? [[from, x + width, y], [to, x, y]] : [[from, x, y], [to, x + width, y]];
+    });
+    // Step off the end of the last line, so the text being revealed is not covered.
+    const [, endX, endY] = route.at(-1)!;
+    const away = lines.length % 2 ? CLEAR : -CLEAR;
+    return [...route, [drawn + 0.1, endX + away, endY]];
+  }
+
+  /** A key cap, like the ones shown in shortcut hints, with its bottom left corner at x, y. */
+  function key(site: SVGElement, label: string, x: number, y: number) {
+    const group = draw(site, 'g', { class: 'key' });
+    const cap = draw(group, 'rect', { x, y: y - 16, height: 16, rx: 3 });
+    const text = draw(group, 'text', { x: x + 5, y: y - 4.5 }) as SVGTextElement;
+    text.textContent = label;
+    cap.setAttribute('width', String(text.getComputedTextLength() + 10));
+    return group;
+  }
+
+  /** Arrives with the text copied, drags a selection over its place, pastes it in one go, then lets go of the selection. */
+  function paste({ element, box, site, run }: Job): Route {
+    const lines = linesOf(element);
+    const [selected, pasted] = [0.5, 0.62];
+    const shown = [{ opacity: 0 }, { opacity: 1, offset: 0.15 }, { opacity: 1, offset: 0.85 }, { opacity: 0 }];
+    const route = lines.flatMap((line, i): Route => {
+      const from = 0.1 + (i / lines.length) * (selected - 0.1);
+      const to = 0.1 + ((i + 1) / lines.length) * (selected - 0.1);
+      const x = box.x + 4 + line.left;
+      const y = box.y + 2 + (line.top + line.bottom) / 2;
+      const width = line.right - line.left;
+      const highlight = draw(site, 'rect', { class: 'selection', x, y: box.y + 2 + line.top, width, height: line.bottom - line.top });
+      run(highlight, [{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0)' }], from, to);
+      run(highlight, [{ opacity: 1 }, { opacity: 0 }], 1.1, 1.4);
+      return [[from, x, y], [to, x + width, y]];
+    });
+    const [, startX, startY] = route[0];
+    const [, endX, endY] = route.at(-1)!;
+    run(key(site, 'Ctrl C', startX, startY - CLEAR), shown, 0, 0.35);
+    run(key(site, 'Ctrl V', endX + CLEAR, endY - CLEAR), shown, selected, pasted + 0.3);
+    run(element, [{ opacity: 0 }, { opacity: 1 }], pasted, pasted + 0.02);
+    // Step off the end of the selection, so the pasted text is not covered.
+    return [[0, startX, startY], ...route, [pasted + 0.1, endX + CLEAR, endY]];
+  }
+
+  /** The picture arrives in blocks, and the diamond stops over each one. */
+  function tile({ element, box, site, run }: Job): Route {
+    const rows = 3;
+    const columns = 4;
+    const { width, height } = element.getBoundingClientRect();
+    const x = box.x + 4;
+    const y = box.y + 2;
+    let grid = `M${x} ${y}h${width}v${height}h${-width}Z`;
+    for (let i = 1; i < rows; i += 1) grid += `M${x} ${y + (height * i) / rows}h${width}`;
+    for (let i = 1; i < columns; i += 1) grid += `M${x + (width * i) / columns} ${y}v${height}`;
+    const lines = draw(site, 'path', { class: 'mark', d: grid });
+    run(lines, [{ opacity: 0 }, { opacity: 1 }], -0.15, 0.05);
+    run(lines, [{ opacity: 1 }, { opacity: 0 }], 1.1, 1.5);
+    run(element, readingOrder([1, 2, 3].map((row) => (height * row) / rows), width, height, Array(rows).fill(columns)), 0.05, 1);
+    return Array.from({ length: rows * columns }, (_, i): Route => {
+      const at = [x + (width * ((i % columns) + 0.5)) / columns, y + (height * (Math.floor(i / columns) + 0.5)) / rows] as const;
+      const row = Math.floor(i / columns);
+      const from = 0.05 + 0.95 * ((row + (FORWARD * (i % columns)) / columns) / rows);
+      return [[from, ...at], [from + (0.95 * FORWARD * 0.5) / (rows * columns), ...at]];
+    }).flat();
+  }
+
+  /** Lifts, comes down on the spot and leaves the button there, with a ring from the impact. */
+  function stamp({ element, box, site, run }: Job): Route {
+    const x = box.x + box.w / 2;
+    const y = box.y + box.h / 2;
+    const ring = draw(site, 'rect', { class: 'mark', x: box.x, y: box.y, width: box.w, height: box.h, rx: 6 });
+    ring.style.transformOrigin = `${x}px ${y}px`;
+    run(element, [{ opacity: 0, scale: 1.25 }, { opacity: 1, scale: 0.94, offset: 0.5 }, { opacity: 1, scale: 1 }], 0.5, 0.95, 'ease-out');
+    run(ring, [{ opacity: 0, transform: 'scale(1)' }, { opacity: 1, transform: 'scale(1)', offset: 0.05 }, { opacity: 0, transform: 'scale(1.18, 1.6)' }], 0.6, 1.3, 'ease-out');
+    // Lifts off again after the impact and waits above the button, clear of its label.
+    const above = box.y - CLEAR;
+    return [[0, x, y], [0.4, x, above], [0.6, x, y], [0.85, x, above]];
+  }
+
+  /** Walks around the edge drawing it, then the panel opens from the middle. */
+  function measure({ element, box: { x, y, w, h }, site, run }: Job): Route {
+    const outline = draw(site, 'rect', { class: 'mark outline', x, y, width: w, height: h, pathLength: 1 });
+    run(outline, [{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], 0, 1);
+    run(outline, [{ opacity: 1 }, { opacity: 0 }], 1.6, 2);
+    run(element, [{ clipPath: 'inset(50% -8px)' }, { clipPath: 'inset(-8px)' }], 0.8, 1.7, 'cubic-bezier(.3,.7,.2,1)');
+    const side = 1 / (2 * (w + h));
+    return [[0, x, y], [side * w, x + w, y], [side * (w + h), x + w, y + h], [side * (2 * w + h), x, y + h], [1, x, y]];
+  }
+
+  /** Fits the parts in one at a time, following them; bars inside grow to their size. */
+  function assemble({ element, box, run }: Job): Route {
+    const origin = element.getBoundingClientRect();
+    const parts = [...element.querySelectorAll(element.matches('table') ? 'caption, tr' : ':scope > *')].filter((part) => !part.matches('.sr-only'));
+    const rects = parts.map((part) => part.getBoundingClientRect());
+    // Parts side by side drop in from above; parts in a column slide in from the left.
+    const across = rects.length > 1 && Math.abs(rects[0].top - rects[1].top) < 4;
+    run(element, [{ opacity: 0 }, { opacity: 1 }], 0, 0.1);
+    element.querySelectorAll('.bar i, .track span').forEach((bar) =>
+      run(bar, [{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0)' }], 0.7, 1.8, 'cubic-bezier(.3,.7,.2,1)'));
+    return parts.flatMap((part, i): Route => {
+      const from = i / parts.length;
+      const rect = rects[i];
+      run(part, [{ opacity: 0, translate: across ? '0 -18px' : '-28px 0' }, { opacity: 1, translate: '0 0' }], from, from + 0.45, 'cubic-bezier(.2,.8,.3,1.2)');
+      const x = box.x + 4 + rect.left - origin.left + (across ? rect.width / 2 : -10);
+      const y = box.y + 2 + rect.top - origin.top + (across ? -8 : rect.height / 2);
+      return [[from, x, y], [from + 0.5 / parts.length, x, y]];
+    });
+  }
+
+  // Paragraphs, picked by luck: some are pasted, some typed, the rest sketched.
+  const paragraph = (luck = Math.random()) => (luck < 0.3 ? paste : luck < 0.55 ? type : sketch);
+
+  const jobFor = (element: Element) =>
+    element.matches('h1, h2, h3, h4') ? type
+      : element.matches('p, figcaption') ? paragraph()
+        : element.matches('img, .screen, .photo') ? tile
+          : element.matches('a, button') ? stamp
+            : element.matches('.panel, .board') ? measure
+              : assemble;
+
+  function build(stage: HTMLElement) {
+    if (stage.classList.contains('built')) return;
+    stage.classList.add('built');
+    const origin = stage.getBoundingClientRect();
+    const pieces = piecesOf(stage)
+      .map((element) => ({ element, rect: boxOf(element) }))
+      .filter(({ rect }) => rect.width > 0 && rect.height > 0)
+      .map(({ element, rect }) => ({
+        element,
+        box: { x: rect.left - origin.left - 4, y: rect.top - origin.top - 2, w: rect.width + 8, h: rect.height + 4 },
+      }));
+    const bases = [...stage.querySelectorAll('.base')].filter((base) => base.getBoundingClientRect().width > 0);
+    // The crew grows with the stage's pieces, plus some luck, so no two stages are staffed alike.
+    const [low, high] = innerWidth < 640 ? [1, 3] : [2, 7];
+    const sized = Math.min(pieces.length, high, low + Math.round(pieces.length / 6) + Math.floor(Math.random() * 3));
+    // On wide screens the hero keeps one diamond per base, so every base gets its landing.
+    const crew = Math.max(1, sized, innerWidth < 640 ? 0 : bases.length);
+    const jobs = plan(pieces.length, crew, stage === stages[0] ? 5200 : 1800, stage === stages[0] ? 1.75 : 0.75);
+    const total = Math.max(...jobs.map((job) => job.end), 0) + (bases.length ? LANDING : EXIT);
+
+    const area = { w: origin.width, h: origin.height };
+    const taken: Box[] = pieces.map(({ box }) => box);
+    const site = draw(stage, 'svg', { class: 'site', 'aria-hidden': 'true' });
+    const work: Animation[] = [];
+    const routes: Keyframe[][] = Array.from({ length: crew }, (_, i) => [
+      { offset: 0, transform: `translate(${(origin.width / (crew + 1)) * (i + 1)}px, ${i % 2 ? origin.height + 20 : -20}px)` },
+    ]);
+
+    pieces.forEach(({ element, box }, i) => {
+      const { worker, start, trace, end } = jobs[i];
+      const span = end - trace;
+      const route = routes[worker];
+      const run: Job['run'] = (target, frames, from, to, easing = 'linear') =>
+        work.push(target.animate(frames, { delay: trace + from * span, duration: (to - from) * span, easing, fill: from >= 1 ? 'forwards' : target.closest('.site') ? 'both' : 'backwards' }));
+
+      if (start > 0) route.push({ ...route.at(-1)!, offset: start / total });
+      route.at(-1)!.easing = 'ease-in-out';
+      for (const [share, x, y] of jobFor(element)({ element, box, site, run })) {
+        route.push({ offset: Math.min(trace + share * span, end) / total, transform: `translate(${x}px, ${y}px)` });
+      }
+
+      const label = draw(site, 'text', {});
+      label.textContent = `${element.localName} ${Math.round(box.w - 8)} × ${Math.round(box.h - 4)}`;
+      const spot = freeSpot(box, { w: (label as SVGTextElement).getComputedTextLength(), h: 12 }, taken, area);
+      if (!spot) return label.remove();
+      taken.push(spot);
+      label.setAttribute('x', String(spot.x));
+      label.setAttribute('y', String(spot.y + 10));
+      run(label, [{ opacity: 0 }, { opacity: 1, offset: 0.15 }, { opacity: 1, offset: 0.8 }, { opacity: 0 }], 0, 2);
+    });
+
+    routes.forEach((route, i) => {
+      if (route.length === 1) return;
+      const last = route.at(-1)!;
+      const base = bases[i]?.getBoundingClientRect();
+      const x = base ? base.left + base.width / 2 - origin.left : (origin.width / (crew + 1)) * (i + 1);
+      const y = base ? base.top + base.height / 2 - origin.top : i % 2 ? -20 : origin.height + 20;
+      // Leaving the screen picks up speed; landing on a base also slows down to a stop.
+      if (base) route.push({ ...last, offset: (total - LANDING + 100) / total, easing: 'cubic-bezier(.65,0,.2,1)' });
+      else last.easing = 'cubic-bezier(.6,0,.85,.5)';
+      // Without a base, each diamond leaves right after its own last job instead of drifting out until the stage ends.
+      const out = { offset: base ? 1 : Math.min(1, (last.offset as number) + EXIT / total), transform: `translate(${x}px, ${y}px)` };
+      route.push(out);
+      if (out.offset < 1) route.push({ ...out, offset: 1 });
+      work.push(draw(site, 'path', { class: 'diamond', d: 'M0-8L8 0L0 8L-8 0Z' }).animate(route, { duration: total, fill: 'both' }));
+    });
+
+    if (bases.length) {
+      stage.querySelectorAll('.line').forEach((line, i) => work.push(
+        line.animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], { delay: 800 + i * 450, duration: total - 800 - 3 * 450, easing: 'ease-in-out', fill: 'backwards' }),
+      ));
+      bases.forEach((base) => work.push(base.animate([{ opacity: 0 }, { opacity: 0 }], { duration: total })));
+    }
+
+    // Nobody should wait for the show: a click or the keyboard finishes it.
+    for (const event of ['pointerdown', 'focusin']) stage.addEventListener(event, () => work.forEach((animation) => animation.finish()), { once: true });
+    Promise.allSettled(work.map((animation) => animation.finished)).then(() => site.remove());
+  }
+
+  if (root.classList.contains('building')) {
+    root.classList.add('crew');
+    const watcher = new IntersectionObserver(
+      (entries) => entries.forEach((entry) => {
+        if (!entry.isIntersecting) return;
+        watcher.unobserve(entry.target);
+        build(entry.target as HTMLElement);
+      }),
+      { rootMargin: '0px 0px -30% 0px' },
+    );
+    // Sizes are only right once the typeface is in.
+    document.fonts.ready.then(() => stages.forEach((stage) => watcher.observe(stage)));
+    stages.forEach((stage) => stage.addEventListener('focusin', () => build(stage), { once: true }));
+  }
+</script>
+
+<style is:global>
+  @media screen and (prefers-reduced-motion: no-preference) {
+    .building :is(.stage, .body > section, .body > figure):not(.built) > * { opacity: 0; }
+  }
+  :is(.stage, .body > section, .body > figure) { position: relative; }
+  .site { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; color: var(--field); }
+  .on-field > .site { color: var(--foul); }
+  .site .mark { fill: none; stroke: currentColor; stroke-width: 1.5; }
+  .site .outline { stroke-dasharray: 1; }
+  .site .bar { fill: currentColor; fill-opacity: 0.3; }
+  .site .diamond { fill: currentColor; }
+  .site text { fill: currentColor; font-size: 11px; font-weight: 550; font-variant-numeric: tabular-nums; }
+  .site .caret { fill: currentColor; }
+  .site .selection { fill: currentColor; fill-opacity: 0.22; }
+  .site .key rect { fill: currentColor; }
+  .site .key text { fill: var(--paper); }
+  .on-field > .site .key text { fill: var(--field); }
+</style>

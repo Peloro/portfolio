@@ -1,0 +1,63 @@
+---
+import '../styles/global.css';
+import Crew from '../components/Crew.astro';
+import archivo from '@fontsource-variable/archivo/files/archivo-latin-wdth-normal.woff2?url';
+import type { Content } from '../content/pt';
+
+interface Props {
+  t: Content;
+  page?: { title: string; description: string; path: string; otherPath: string; ogImage: string };
+}
+const { t, page = { ...t, otherPath: t.otherLang.path } } = Astro.props;
+const [ptPath, enPath] = t.lang === 'en' ? [page.otherPath, page.path] : [page.path, page.otherPath];
+const abs = (path: string) => new URL(path, Astro.site).href;
+const person = {
+  '@context': 'https://schema.org',
+  '@type': 'Person',
+  name: 'Pedro Louro Fernandes',
+  url: abs(t.path),
+  email: 'mailto:plf@outlook.com.br',
+  jobTitle: t.hero.role,
+  affiliation: { '@type': 'CollegeOrUniversity', name: 'Universidade de São Paulo' },
+  sameAs: ['https://www.linkedin.com/in/pedro-louro-fernandes/', 'https://github.com/Peloro'],
+};
+---
+<!doctype html>
+<html lang={t.lang}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{page.title}</title>
+    <meta name="description" content={page.description} />
+    <meta name="theme-color" content="#14284b" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="preload" href={archivo} as="font" type="font/woff2" crossorigin />
+    <link rel="canonical" href={abs(page.path)} />
+    <link rel="alternate" hreflang="pt-BR" href={abs(ptPath)} />
+    <link rel="alternate" hreflang="en" href={abs(enPath)} />
+    <link rel="alternate" hreflang="x-default" href={abs(ptPath)} />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content={t.lang === 'en' ? 'en_US' : 'pt_BR'} />
+    <meta property="og:title" content={page.title} />
+    <meta property="og:description" content={page.description} />
+    <meta property="og:url" content={abs(page.path)} />
+    <meta property="og:image" content={abs(page.ogImage)} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script is:inline>
+      if (matchMedia('(prefers-reduced-motion: no-preference)').matches) {
+        const { classList } = document.documentElement;
+        classList.add('building');
+        // If the build script never arrives, show the page anyway.
+        setTimeout(() => classList.contains('crew') || classList.remove('building'), 3000);
+      }
+    </script>
+    <script type="application/ld+json" is:inline set:html={JSON.stringify(person)} />
+  </head>
+  <body>
+    <a class="skip" href="#main">{t.skip}</a>
+    <slot />
+    <Crew />
+  </body>
+</html>

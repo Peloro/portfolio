@@ -1,0 +1,66 @@
+---
+import { Image } from 'astro:assets';
+import type { Content } from '../content/pt';
+import type { Cases } from '../content/cases.pt';
+import CasePage from './CasePage.astro';
+import CaseSection from './CaseSection.astro';
+import Releases from './Releases.astro';
+import Replay from './Replay.astro';
+import Steps from './Steps.astro';
+import Sync from './Sync.astro';
+import gamePt from '../assets/inplay-game-pt.webp';
+import gameEn from '../assets/inplay-game-en.webp';
+import statsPt from '../assets/inplay-stats-pt.webp';
+import statsEn from '../assets/inplay-stats-en.webp';
+import trainingPt from '../assets/inplay-training-pt.webp';
+import trainingEn from '../assets/inplay-training-en.webp';
+import livePt from '../assets/inplay-live-pt.webp';
+import liveEn from '../assets/inplay-live-en.webp';
+import inplayLogo from '../assets/inplay-logo.png';
+
+interface Props { t: Content; cases: Cases }
+const { t, cases } = Astro.props;
+const study = cases.inplay;
+const { images } = study;
+const [game, stats, training, live] =
+  t.lang === 'en' ? [gameEn, statsEn, trainingEn, liveEn] : [gamePt, statsPt, trainingPt, livePt];
+const full = { widths: [480, 800, 1200, 1800], sizes: '(min-width: 80rem) 74rem, 92vw', quality: 80 };
+---
+<CasePage t={t} cases={cases} study={study} nextStudy={cases.caco} logo={inplayLogo}>
+  <figure>
+    <div class="screen"><Image src={game} alt={images.game} {...full} loading="eager" fetchpriority="high" /></div>
+    <figcaption>{images.caption}</figcaption>
+  </figure>
+  <CaseSection {...study.product}>
+    <dl>{study.product.items.map(([term, text]) => <div><dt>{term}</dt><dd>{text}</dd></div>)}</dl>
+  </CaseSection>
+  <figure><div class="screen"><Image src={stats} alt={images.stats} {...full} /></div></figure>
+  <CaseSection {...study.rules}><Replay t={study.rules.demo} /></CaseSection>
+  <CaseSection {...study.offline}><Sync t={study.offline.demo} plays={t.board.plays} /></CaseSection>
+  <figure>
+    <div class="screen pair">
+      <Image src={training} alt={images.training} widths={[480, 800, 1200, 1600]} sizes="(min-width: 44rem) 68vw, 92vw" quality={80} />
+      <Image src={live} alt={images.live} widths={[340, 680]} sizes="(min-width: 44rem) 22vw, 70vw" quality={80} />
+    </div>
+    <figcaption>{images.pairCaption}</figcaption>
+  </figure>
+  <CaseSection heading={study.quality.heading} wide>
+    <Steps items={study.quality.steps} />
+    <Releases t={study.quality.releases} />
+  </CaseSection>
+</CasePage>
+
+<style>
+  .screen { padding: clamp(0.75rem, 1.5vw, 1.25rem); border-radius: 6px; background: #0b0c0f; }
+  /* Screenshots never grow taller than the window. */
+  .screen img { width: auto; max-height: max(20rem, calc(100svh - var(--header) - 2 * var(--pad) - 5.5rem)); margin-inline: auto; }
+  .pair { display: grid; gap: 1.25rem; justify-items: center; align-items: center; }
+  figcaption { margin-top: 0.75rem; font-size: var(--text-s); color: var(--ink-muted); }
+  dl { display: grid; gap: 1.75rem clamp(1.5rem, 4vw, 3.5rem); }
+  dt { font-weight: 650; }
+  dd { margin-top: 0.25rem; }
+  @media (min-width: 44rem) {
+    dl { grid-template-columns: 1fr 1fr; }
+    .pair { grid-template-columns: 3.2fr 1fr; gap: clamp(1rem, 2.5vw, 2.5rem); }
+  }
+</style>

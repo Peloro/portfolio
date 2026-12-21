@@ -1,0 +1,73 @@
+---
+import type { Content } from '../content/pt';
+interface Props { t: Content['projects']['robot']['sensor'] }
+const { t } = Astro.props;
+---
+<div class="panel sensor">
+  <svg viewBox="0 28 600 92" role="img" aria-label={t.drawing}>
+    <path class="floor" d="M0 118H600M312 106v12" />
+    <text x="312" y="98" text-anchor="middle">{t.limit}</text>
+    <path class="beam" d="M132 62H400" />
+    <g class="robot">
+      <rect x="20" y="44" width="96" height="44" rx="5" />
+      <rect x="114" y="52" width="14" height="20" rx="3" />
+      <circle class="led" cx="36" cy="58" r="6" />
+      <g class="wheel"><circle cx="42" cy="98" r="19" /><path d="M42 84v28M28 98h28" /></g>
+      <g class="wheel"><circle cx="96" cy="98" r="19" /><path d="M96 84v28M82 98h28" /></g>
+    </g>
+    <rect class="obstacle" x="0" y="34" width="26" height="84" rx="3" />
+  </svg>
+  <div class="top">
+    <label for="distance">{t.label}</label>
+    <p class="state" role="status" data-moving={t.moving} data-stopped={t.stopped}>{t.moving}</p>
+  </div>
+  <div class="row">
+    <input id="distance" type="range" min="5" max="75" value="60" autocomplete="off" />
+    <output for="distance"><b>60 cm</b></output>
+  </div>
+</div>
+
+<script>
+  const sensor = document.querySelector<HTMLElement>('.sensor')!;
+  const input = sensor.querySelector('input')!;
+  const state = sensor.querySelector<HTMLElement>('.state')!;
+
+  function render() {
+    const distance = input.valueAsNumber;
+    // 132 is the sensor and 6 units make a centimetre, which puts the 30 cm mark at 312.
+    const x = 132 + distance * 6;
+    sensor.querySelector('.obstacle')!.setAttribute('x', String(x));
+    sensor.querySelector('.beam')!.setAttribute('d', `M132 62H${x}`);
+    sensor.querySelector('output b')!.textContent = `${distance} cm`;
+    const stopped = distance < 30;
+    sensor.classList.toggle('stopped', stopped);
+    const text = (stopped ? state.dataset.stopped : state.dataset.moving)!;
+    if (state.textContent !== text) state.textContent = text;
+  }
+  input.addEventListener('input', render);
+  render();
+</script>
+
+<style>
+  svg { display: block; width: 100%; height: auto; }
+  .floor { stroke: var(--field-line); stroke-width: 2; }
+  text { fill: var(--chalk-muted); font-size: 17px; }
+  .beam { stroke: var(--chalk-muted); stroke-width: 2; stroke-dasharray: 4 6; }
+  .robot rect { fill: var(--chalk); }
+  .led { fill: var(--field-line); }
+  .wheel circle { fill: var(--field-deep); stroke: var(--chalk); stroke-width: 5; }
+  .wheel path { stroke: var(--chalk); stroke-width: 3; }
+  .wheel { transform-box: fill-box; transform-origin: center; animation: turn 2.4s linear infinite; }
+  .obstacle { fill: var(--chalk-muted); transform: none; }
+  .stopped .wheel { animation-play-state: paused; }
+  .stopped .led, .stopped .obstacle { fill: var(--foul); }
+  .stopped .beam { stroke: var(--foul); }
+  @keyframes turn { to { transform: rotate(1turn); } }
+  .top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1.5rem; margin-top: 1rem; }
+  label { font-size: var(--text-s); color: var(--chalk-muted); }
+  .row { display: flex; align-items: center; gap: 1rem; }
+  input { flex: 1; min-width: 0; height: 2.75rem; accent-color: var(--chalk); cursor: pointer; }
+  output { width: 4.5rem; text-align: right; font-size: var(--text-l); font-variant-numeric: tabular-nums; }
+  .state { font-weight: 650; }
+  .stopped .state { color: var(--foul); }
+</style>

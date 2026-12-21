@@ -1,0 +1,56 @@
+---
+import type { Content } from '../content/pt';
+interface Props { t: Content['projects']['caco']['chat']; count?: number }
+const { t, count } = Astro.props;
+const examples = t.examples.slice(0, count);
+const sentence = (words: string[][]) => words.map(([word]) => word).join(' ');
+---
+<div class="panel chat">
+  <p class="heading">{t.heading}</p>
+  <div class="picks">
+    {examples.map(({ words }, i) => (
+      <button class="control" type="button" aria-pressed={String(i === 0)} data-pick={i}>{sentence(words)}</button>
+    ))}
+  </div>
+  <div class="talks" aria-live="polite">
+    {examples.map(({ words, reply, note, wrong }, i) => (
+      <div class:list={['talk', { current: i === 0, wrong }]}>
+        <div class="read">
+          <p>{t.read}</p>
+          <dl>{words.filter(([, label]) => label).map(([word, label]) => <div><dt>{word}</dt><dd>{label}</dd></div>)}</dl>
+        </div>
+        {reply.length > 0 && <div class="reply"><strong>{t.botName}</strong>{reply.map((line) => <p>{line}</p>)}</div>}
+        <p class="note">{note}</p>
+      </div>
+    ))}
+  </div>
+</div>
+
+<script>
+  const chat = document.querySelector('.chat')!;
+  const picks = [...chat.querySelectorAll('[data-pick]')];
+  const talks = [...chat.querySelectorAll('.talk')];
+  chat.addEventListener('click', (event) => {
+    const chosen = picks.indexOf((event.target as Element).closest('[data-pick]')!);
+    if (chosen === -1) return;
+    picks.forEach((pick, i) => pick.setAttribute('aria-pressed', String(i === chosen)));
+    talks.forEach((talk, i) => talk.classList.toggle('current', i === chosen));
+  });
+</script>
+
+<style>
+  .heading { font-weight: 650; }
+  .picks { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.75rem; }
+  .picks button { text-align: left; }
+  /* All answers share one cell, so the panel keeps its height when the choice changes. */
+  .talks { display: grid; margin-top: 1.25rem; padding-top: 1.25rem; border-top: 1px solid var(--field); }
+  .talk { grid-area: 1 / 1; display: grid; gap: 1rem; align-content: start; visibility: hidden; }
+  .current { visibility: visible; }
+  .read p { font-size: var(--text-s); color: var(--chalk-muted); }
+  dl { display: flex; flex-wrap: wrap; gap: 0.75rem 1.5rem; margin-top: 0.375rem; }
+  dt { width: fit-content; border-bottom: 2px solid var(--chalk-muted); }
+  dd { font-size: var(--text-l); font-weight: 650; line-height: 1.5; }
+  .wrong dt { border-color: var(--foul); }
+  .wrong dd { color: var(--foul); text-decoration: line-through; text-decoration-thickness: 2px; }
+  .reply { justify-self: start; max-width: 32rem; padding: 0.75rem 1rem; border-radius: 12px 12px 12px 2px; background: var(--field); line-height: 1.5; }
+</style>

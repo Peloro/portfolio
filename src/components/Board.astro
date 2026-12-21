@@ -1,0 +1,129 @@
+---
+import type { Content } from '../content/pt';
+import { initial } from '../scripts/board.js';
+interface Props { t: Content['board'] }
+const { t } = Astro.props;
+const rows = [
+  { key: 'recorded', label: t.device, count: initial.recorded },
+  { key: 'synced', label: t.server, count: initial.synced },
+];
+---
+<div class="board" data-status={JSON.stringify(t.status)}>
+  <table>
+    <caption><strong>{t.caption}</strong> <span>{t.note}</span></caption>
+    <thead>
+      <tr>
+        <td></td>
+        {t.plays.map((_, i) => <th scope="col">{i + 1}</th>)}
+        <th scope="col">{t.total}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {rows.map((row) => (
+        <tr data-row={row.key}>
+          <th scope="row">{row.label}</th>
+          {t.plays.map(([code, name], i) => (
+            <td class:list={['cell', { on: i < row.count, pending: row.key === 'recorded' && i < row.count }]} style={`--i:${i}`}>
+              <span><span aria-hidden="true">{code}</span><span class="sr-only">{name}</span></span>
+            </td>
+          ))}
+          <td class="total">{row.count}</td>
+        </tr>
+      ))}
+    </tbody>
+  </table>
+  <div class="controls">
+    <button class="control" type="button" data-action="record">{t.record}</button>
+    <button class="control" type="button" role="switch" aria-checked="false" data-action="toggle"><i aria-hidden="true"></i>{t.signal}</button>
+    <button class="control" type="button" data-action="reset">{t.reset}</button>
+    <p role="status">{t.status.pending.replace('{n}', String(initial.recorded))}</p>
+  </div>
+</div>
+
+<script>
+  import { SLOTS, initial, reduce, statusOf } from '../scripts/board.js';
+
+  const board = document.querySelector<HTMLElement>('.board')!;
+  const messages = JSON.parse(board.dataset.status!);
+  const button = (action: string) => board.querySelector<HTMLButtonElement>(`[data-action=${action}]`)!;
+  let state = initial;
+
+  function render() {
+    for (const key of ['recorded', 'synced'] as const) {
+      const row = board.querySelector(`[data-row=${key}]`)!;
+      row.querySelectorAll('.cell').forEach((cell, i) => {
+        cell.classList.toggle('on', i < state[key]);
+        cell.classList.toggle('pending', key === 'recorded' && i >= state.synced && i < state.recorded);
+      });
+      row.querySelector('.total')!.textContent = String(state[key]);
+    }
+    button('toggle').setAttribute('aria-checked', String(state.online));
+    // aria-disabled keeps keyboard focus on the button when the board fills up.
+    button('record').setAttribute('aria-disabled', String(state.recorded === SLOTS));
+    const pending = String(state.recorded - state.synced);
+    board.querySelector('[role=status]')!.textContent = messages[statusOf(state)].replace('{n}', pending);
+  }
+
+  board.addEventListener('click', (event) => {
+    const action = (event.target as Element).closest<HTMLElement>('[data-action]')?.dataset.action;
+    if (!action) return;
+    state = reduce(state, action);
+    render();
+  });
+  board.classList.add('ready');
+</script>
+
+<style>
+  .board { padding: clamp(1rem, 2.5vw, 2rem); border-radius: 6px; background: var(--field-deep); }
+  table { width: 100%; border-collapse: separate; border-spacing: clamp(2px, 0.5vw, 6px); table-layout: fixed; font-variant-numeric: tabular-nums; }
+  caption { padding: 0 0.25rem 1.5rem; text-align: left; }
+  caption strong { display: block; font-size: var(--text-xl); font-weight: 650; font-stretch: 108%; letter-spacing: -0.015em; line-height: 1.2; }
+  caption span, thead th, .total, [role='status'] { color: var(--chalk-muted); }
+  caption span { display: inline-block; margin-top: 0.5rem; }
+  thead td, tbody th { width: 7rem; }
+  thead th { font-size: var(--text-s); font-weight: 400; }
+  tbody th { font-weight: 550; text-align: left; }
+  .cell {
+    height: clamp(2.5rem, 4vw, 3.25rem);
+    padding: 0;
+    border-radius: 3px;
+    background: var(--field);
+    text-align: center;
+    font-size: clamp(0.8rem, 2vw, 1.25rem);
+    font-weight: 650;
+    font-stretch: 85%;
+    transition: background-color 0.2s calc(var(--i) * 45ms), color 0.2s calc(var(--i) * 45ms);
+  }
+  .cell > span { visibility: hidden; }
+  .cell.on { background: var(--chalk); color: var(--field-deep); }
+  .cell.on > span { display: block; visibility: visible; animation: plate 0.3s calc(var(--i) * 45ms) backwards; }
+  .cell.pending { background: var(--foul); color: var(--ink); transition-delay: 0s; }
+  .cell.pending > span { animation-delay: 0s; }
+  .total { text-align: center; font-size: clamp(1rem, 2vw, 1.25rem); font-weight: 650; }
+  @keyframes plate { from { transform: scaleY(0); } }
+
+  .controls { display: none; flex-wrap: wrap; align-items: center; gap: 0.75rem; padding: 1.25rem 0.25rem 0; }
+  .ready .controls { display: flex; }
+  i { position: relative; width: 2.25rem; height: 1.25rem; border: 1px solid var(--chalk-muted); border-radius: 1rem; transition: background-color 0.2s; }
+  i::after { content: ''; position: absolute; inset: 2px auto 2px 2px; width: 0.875rem; border-radius: 50%; background: var(--chalk); transition: transform 0.2s, background-color 0.2s; }
+  [aria-checked='true'] i { background: var(--chalk); }
+  [aria-checked='true'] i::after { background: var(--field-deep); transform: translateX(1rem); }
+  [role='status'] { margin-left: auto; font-size: var(--text-s); }
+
+  @media (max-width: 48rem) {
+    [role='status'] { flex-basis: 100%; margin: 0; min-height: 3.2em; }
+  }
+  @media (max-width: 40rem) {
+    /* Row labels move above the cells so nine plays still fit. */
+    thead { display: none; }
+    tbody tr { display: grid; grid-template-columns: repeat(9, 1fr); gap: 3px; }
+    tbody tr + tr { margin-top: 0.75rem; }
+    tbody th { grid-column: 1 / 9; grid-row: 1; width: auto; padding: 0; }
+    .total { grid-row: 1; grid-column: 9; padding: 0; }
+    .cell { display: grid; place-items: center; grid-row: 2; }
+    table { display: block; }
+    caption, tbody { display: block; }
+    caption { padding-inline: 0; }
+    .controls { padding-inline: 0; }
+  }
+</style>

@@ -1,0 +1,152 @@
+---
+import type { Content } from '../content/pt';
+interface Props { t: Content }
+const { t } = Astro.props;
+---
+<section class="on-field stage">
+  <div class="wrap">
+    <div>
+    <h1>Pedro Louro Fernandes</h1>
+    <p class="role">{t.hero.role}</p>
+    <p class="statement">{t.hero.intro}</p>
+    <div class="actions">
+      <a class="button primary" href={t.nav[0].href}>{t.hero.projects}</a>
+      <a class="button" href={t.cv.href} download>{t.cv.label}</a>
+      <ul>
+        <li><a href="https://github.com/Peloro">GitHub</a></li>
+        <li><a href="https://www.linkedin.com/in/pedro-louro-fernandes/">LinkedIn</a></li>
+        <li><a href="mailto:plf@outlook.com.br">{t.hero.email}</a></li>
+      </ul>
+    </div>
+    </div>
+    <svg class="infield" viewBox="0 0 400 400" aria-hidden="true">
+      <path class="line" pathLength="1" d="M200 376L20 196A255 255 0 0 1 380 196Z" />
+      <path class="line" pathLength="1" d="M200 376L290 286L200 196L110 286Z" />
+      <path class="line" pathLength="1" d="M89 265A126 126 0 0 1 311 265" />
+      <circle class="line" pathLength="1" cx="200" cy="286" r="13" />
+      {[[200, 376], [290, 286], [200, 196], [110, 286]].map(([x, y]) => <path class="base" d={`M${x} ${y - 9}l9 9l-9 9l-9-9Z`} />)}
+      <path class="aim" />
+    </svg>
+  </div>
+</section>
+
+<script>
+  // The infield can be played: point to aim from home plate, click to hit. The distance decides how far the runner gets.
+  const svg = document.querySelector<SVGSVGElement>('.infield');
+  const NS = 'http://www.w3.org/2000/svg';
+  const [HX, HY] = [200, 376];
+  const ROUTE = [[290, 286], [200, 196], [110, 286], [200, 376]];
+  const FENCE = 255; // outfield arc radius around home plate
+
+  if (svg && matchMedia('(prefers-reduced-motion: no-preference)').matches) {
+    const bases = [...svg.querySelectorAll<SVGPathElement>('.base')];
+    const aim = svg.querySelector('.aim')!;
+    let played = false;
+
+    const add = (name: string, attributes: Record<string, string | number>) => {
+      const node = document.createElementNS(NS, name) as SVGElement;
+      for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, String(value));
+      return svg.appendChild(node);
+    };
+    const toField = (event: PointerEvent) => {
+      const matrix = svg.getScreenCTM();
+      return matrix && new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse());
+    };
+    const at = (x: number, y: number, scale = 1) => ({ transform: `translate(${x}px, ${y}px) scale(${scale})` });
+
+    function hit(x: number, y: number) {
+      played = true;
+      const dx = x - HX;
+      const dy = HY - y;
+      const distance = Math.hypot(dx, dy);
+      const fair = dy > 0 && Math.abs(dx) <= dy;
+      const reached = !fair ? 0 : distance > FENCE ? 4 : distance > 150 ? 2 : 1;
+      const flight = 450 + distance * 2.2;
+      const parts: SVGElement[] = [];
+      const work: Animation[] = [];
+
+      const trail = add('path', { class: 'trail', d: `M${HX} ${HY}L${x} ${y}`, pathLength: 1 });
+      const ball = add('circle', { class: 'ball', r: 4 });
+      const ring = add('circle', { class: 'ring', cx: x, cy: y, r: 5 });
+      parts.push(trail, ball, ring);
+      work.push(
+        trail.animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], { duration: flight, easing: 'cubic-bezier(.2,.6,.4,1)', fill: 'forwards' }),
+        trail.animate([{ opacity: 1 }, { opacity: 0 }], { delay: flight + 600, duration: 900, fill: 'both' }),
+        // Top-down view: the ball grows as it rises and shrinks back as it lands.
+        ball.animate([at(HX, HY), at(HX + dx / 2, HY - dy / 2, 1 + distance / 220), at(x, y)], { duration: flight, easing: 'cubic-bezier(.2,.6,.4,1)', fill: 'forwards' }),
+        ball.animate([{ opacity: 1 }, { opacity: 0 }], { delay: flight + 300, duration: 600, fill: 'both' }),
+        ring.animate([{ opacity: 0.9, scale: 1 }, { opacity: 0, scale: 4 }], { delay: flight, duration: 700, easing: 'ease-out', fill: 'forwards' }),
+      );
+
+      if (reached) {
+        const leg = reached === 4 ? 420 : 360;
+        const runner = add('circle', { class: 'runner', r: 5 });
+        parts.push(runner);
+        const route = [at(HX, HY), ...ROUTE.slice(0, reached).map(([bx, by]) => at(bx, by))];
+        work.push(
+          runner.animate(route, { delay: 120, duration: leg * reached, easing: 'ease-in-out', fill: 'both' }),
+          runner.animate([{ opacity: 1 }, { opacity: 0 }], { delay: 120 + leg * reached + 500, duration: 400, fill: 'forwards' }),
+          ...ROUTE.slice(0, reached).map((_, i) => bases[(i + 1) % 4].animate(
+            [{ fill: 'var(--chalk)', scale: 1.6 }, { fill: 'var(--foul)', scale: 1 }],
+            { delay: 120 + leg * (i + 1), duration: 600, easing: 'ease-out' },
+          )),
+        );
+      }
+      Promise.allSettled(work.map((animation) => animation.finished)).then(() => parts.forEach((part) => part.remove()));
+    }
+
+    svg.addEventListener('pointermove', (event) => {
+      const point = toField(event);
+      if (point) aim.setAttribute('d', `M${HX} ${HY}L${point.x} ${point.y}`);
+    });
+    svg.addEventListener('pointerdown', (event) => {
+      const point = toField(event);
+      if (point) hit(point.x, point.y);
+    });
+    // One play on its own once the entrance is over, so visitors see the field can be used.
+    // shortcut: fixed delay matched to Crew's hero timing (~6.5s), tie it to Crew's end if that timing changes.
+    const entrance = document.documentElement.classList.contains('building') ? 7200 : 1200;
+    setTimeout(() => !played && svg.getClientRects().length && hit(292, 92), entrance);
+  }
+</script>
+
+<style>
+  h1 {
+    font-size: clamp(2.75rem, 5.6vw, 5rem);
+    font-weight: 700;
+    font-stretch: 94%;
+    letter-spacing: -0.035em;
+    line-height: 0.95;
+  }
+  .role { margin-top: clamp(1.5rem, 5svh, 3rem); color: var(--chalk-muted); }
+  .statement { max-width: 46ch; margin-top: 0.5rem; font-size: clamp(1.25rem, 1rem + 0.7vw, 1.5rem); line-height: 1.3; letter-spacing: -0.01em; }
+  .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; margin-top: clamp(1.75rem, 6svh, 3.5rem); }
+  ul { display: flex; gap: 1.5rem; margin-left: 0.75rem; }
+  li a { display: inline-block; padding-block: 0.625rem; font-weight: 550; }
+  .infield { display: none; }
+  .line { fill: none; stroke: var(--field-line); stroke-width: 2; stroke-dasharray: 1; }
+  .base { fill: var(--foul); transform-box: fill-box; transform-origin: center; }
+  .aim { fill: none; stroke: var(--chalk-muted); stroke-width: 1.5; stroke-dasharray: 3 7; opacity: 0; transition: opacity 0.3s; }
+  .infield :global(.trail) { fill: none; stroke: var(--chalk-muted); stroke-width: 1.5; stroke-dasharray: 1; }
+  .infield :global(.ball) { fill: var(--chalk); }
+  .infield :global(.runner) { fill: var(--foul); }
+  .infield :global(.ring) { opacity: 0; fill: none; stroke: var(--chalk); stroke-width: 1.5; transform-box: fill-box; transform-origin: center; }
+  @media (min-width: 60rem) {
+    .wrap { display: grid; grid-template-columns: 1fr auto; gap: 2rem; align-items: center; }
+    .infield { display: block; width: min(23rem, 26vw); overflow: visible; }
+  }
+  @media (min-width: 60rem) and (hover: hover) and (prefers-reduced-motion: no-preference) {
+    .infield { cursor: crosshair; }
+    .infield:hover .aim { opacity: 0.7; }
+  }
+  /* Leaving the hero, the field drifts up and dims a little: it stays behind as the page moves on. */
+  @supports (animation-timeline: view()) {
+    @media (prefers-reduced-motion: no-preference) {
+      .infield { animation: leave linear both; animation-timeline: view(); animation-range: exit 10% exit 90%; }
+      @keyframes leave { to { translate: 0 -2.5rem; opacity: 0.35; } }
+    }
+  }
+  @media (max-width: 40rem) {
+    ul { flex-basis: 100%; margin-left: 0; }
+  }
+</style>

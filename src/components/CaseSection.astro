@@ -1,0 +1,21 @@
+---
+interface Props { heading: string; paragraphs?: string[]; wide?: boolean }
+const { heading, paragraphs = [], wide } = Astro.props;
+---
+<section class:list={{ wide }}>
+  <div class="intro">
+    <h2>{heading}</h2>
+    {paragraphs.map((text) => <p>{text}</p>)}
+  </div>
+  <div class="content"><slot /></div>
+</section>
+
+<style>
+  section { display: grid; gap: 2rem clamp(2rem, 5vw, 5rem); }
+  h2 { font-size: var(--text-xl); font-stretch: 108%; letter-spacing: -0.015em; }
+  .intro p { margin-top: 1.25rem; }
+  .content { display: grid; gap: 2.5rem; align-content: start; min-width: 0; }
+  @media (min-width: 56rem) {
+    section:not(.wide) { grid-template-columns: 2fr 3fr; align-items: center; }
+  }
+</style>

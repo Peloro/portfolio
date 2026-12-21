@@ -1,0 +1,143 @@
+@import '@fontsource-variable/archivo/wdth.css';
+
+:root {
+  --field: #14284b;
+  --field-deep: #0d1c36;
+  --field-line: #3d5a87;
+  --chalk: #eef2f8;
+  --chalk-muted: #aebbd1;
+  --foul: #f4b942;
+  --paper: #f6f8fb;
+  --ink: #111a2b;
+  --ink-muted: #4a5568;
+  --line: #cfd8e6;
+
+  --text-s: 0.875rem;
+  --text-m: 1rem;
+  --text-l: clamp(1.125rem, 1.05rem + 0.3vw, 1.25rem);
+  --text-xl: clamp(1.5rem, 1.3rem + 0.7vw, 1.875rem);
+  --text-2xl: clamp(1.875rem, 1.6rem + 1.2vw, 2.5rem);
+
+  --gutter: clamp(1.25rem, 4vw, 3rem);
+  --header: 3.5625rem;
+  --pad: clamp(2rem, 5svh, 6rem);
+}
+
+*,
+*::before,
+*::after { box-sizing: border-box; }
+
+html {
+  /* 15px base: everything is in rem, so this scales the whole site down evenly. */
+  font-size: 93.75%;
+  color-scheme: light;
+  scroll-behavior: smooth;
+  scroll-padding-top: var(--header);
+  -webkit-text-size-adjust: 100%;
+  /* The default light track drew a white stripe down the green hero and header. */
+  scrollbar-color: var(--field-line) var(--field-deep);
+}
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: 400 var(--text-m) / 1.6 'Archivo Variable', system-ui, sans-serif;
+}
+
+h1, h2, h3, h4, p, ul, dl, dd, figure { margin: 0; }
+ul { padding: 0; list-style: none; }
+img { display: block; max-width: 100%; height: auto; }
+
+h1, h2, h3, h4 { line-height: 1.12; text-wrap: balance; }
+h2 { font-size: var(--text-2xl); font-weight: 650; font-stretch: 112%; letter-spacing: -0.025em; }
+h3 { font-size: var(--text-xl); font-weight: 650; font-stretch: 108%; letter-spacing: -0.015em; }
+h4 { font-size: var(--text-m); font-weight: 650; line-height: 1.4; }
+p { max-width: 62ch; text-wrap: pretty; }
+
+a { color: inherit; text-underline-offset: 0.25em; text-decoration-thickness: 1px; }
+a:hover { text-decoration-thickness: 2px; }
+:focus-visible { outline: 3px solid var(--focus, var(--field)); outline-offset: 3px; }
+
+.on-field { background: var(--field); color: var(--chalk); --focus: var(--foul); }
+.wrap { width: 100%; max-width: 72rem; margin-inline: auto; padding-inline: var(--gutter); }
+/* One subject per screen: each stage fills the window below the header. */
+.stage { display: grid; align-content: center; min-height: calc(100svh - var(--header)); padding-block: var(--pad); }
+.tint { background: #e6ecf5; }
+.panel { padding: clamp(1rem, 2vw, 1.75rem); border-radius: 6px; background: var(--field-deep); color: var(--chalk); --focus: var(--foul); }
+.panel .note { font-size: var(--text-s); color: var(--chalk-muted); }
+.muted { color: var(--ink-muted); }
+
+.button {
+  display: inline-block;
+  padding: 0.5625rem 1.125rem;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  font-weight: 600;
+  line-height: 1.5;
+  text-decoration: none;
+  transition: background-color 0.15s, color 0.15s;
+}
+.button:hover { background: var(--chalk); color: var(--field-deep); }
+.button.primary { border-color: var(--chalk); background: var(--chalk); color: var(--field-deep); }
+.button.primary:hover { background: transparent; color: var(--chalk); }
+
+.control {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-height: 2.75rem;
+  padding: 0.25rem 1.125rem;
+  border: 1px solid var(--field-line);
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: var(--text-s);
+  line-height: 1.3;
+  cursor: pointer;
+  transition: border-color 0.15s, background-color 0.15s;
+}
+.control:hover { border-color: var(--chalk); }
+.control[aria-pressed='true'] { background: var(--chalk); color: var(--field-deep); }
+.control[aria-disabled='true'] { color: var(--chalk-muted); cursor: not-allowed; border-color: var(--field-line); }
+
+.role-line { font-weight: 550; color: var(--field); }
+.lead { font-size: var(--text-l); line-height: 1.45; }
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.skip {
+  position: absolute;
+  z-index: 2;
+  top: 0.5rem;
+  left: 0.5rem;
+  padding: 0.5rem 1rem;
+  background: var(--foul);
+  color: var(--ink);
+  transform: translateY(-200%);
+}
+.skip:focus { transform: none; }
+
+/* Settles on a whole screen when scrolling stops near one; taller screens still scroll freely. */
+@media (min-width: 60rem) and (min-height: 40rem) and (prefers-reduced-motion: no-preference) {
+  html { scroll-snap-type: y proximity; }
+  .stage { scroll-snap-align: start; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition { navigation: auto; }
+  ::view-transition-group(root) { animation-duration: 0.18s; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

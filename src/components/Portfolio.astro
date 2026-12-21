@@ -1,0 +1,25 @@
+---
+import type { Content } from '../content/pt';
+import Base from '../layouts/Base.astro';
+import Header from './Header.astro';
+import Hero from './Hero.astro';
+import Projects from './Projects.astro';
+import Experience from './Experience.astro';
+import About from './About.astro';
+import Skills from './Skills.astro';
+import Contact from './Contact.astro';
+
+interface Props { t: Content }
+const { t } = Astro.props;
+---
+<Base t={t}>
+  <Header t={t} />
+  <main id="main">
+    <Hero t={t} />
+    <Projects t={t.projects} board={t.board} lang={t.lang} />
+    <Experience t={t.experience} />
+    <Skills t={t.skills} />
+    <About t={t.about} />
+  </main>
+  <Contact t={t} />
+</Base>

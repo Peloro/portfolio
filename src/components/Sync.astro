@@ -1,0 +1,90 @@
+---
+import type { Cases } from '../content/cases.pt';
+import type { Content } from '../content/pt';
+import { initial } from '../scripts/sync.js';
+interface Props { t: Cases['inplay']['offline']['demo']; plays: Content['board']['plays'] }
+const { t, plays } = Astro.props;
+const devices = [
+  { key: '0', label: `${t.phone} 1`, has: initial.phones[0] },
+  { key: 'server', label: t.server, has: initial.server as number[] },
+  { key: '1', label: `${t.phone} 2`, has: initial.phones[1] },
+];
+---
+<div class="panel sync" data-status={JSON.stringify(t.status)}>
+  <div class="devices">
+    {devices.map(({ key, label, has }) => (
+      <div class:list={['device', { server: key === 'server' }]}>
+        <h3>{label}</h3>
+        <ol data-device={key}>
+          {plays.map(([code, name], i) => (
+            <li class:list={{ on: has.includes(i + 1), pending: has.includes(i + 1) }}>
+              <span><small>{i + 1}</small> <span aria-hidden="true">{code}</span><span class="sr-only">{name}</span></span>
+            </li>
+          ))}
+        </ol>
+        {key !== 'server' && (
+          <p>
+            <button class="control" type="button" data-action="record" data-phone={key} aria-label={`${t.record}, ${label}`}>{t.record}</button>
+            <button class="control" type="button" data-action="send" data-phone={key} aria-label={`${t.send}, ${label}`}>{t.send}</button>
+          </p>
+        )}
+      </div>
+    ))}
+  </div>
+  <div class="foot">
+    <p role="status">{t.status.start}</p>
+    <button class="control" type="button" data-action="reset">{t.reset}</button>
+  </div>
+  <p class="note">{t.note}</p>
+</div>
+
+<script>
+  import { SLOTS, initial, reduce } from '../scripts/sync.js';
+
+  const demo = document.querySelector<HTMLElement>('.sync')!;
+  const messages = JSON.parse(demo.dataset.status!);
+  let state = initial;
+
+  demo.addEventListener('click', (event) => {
+    const button = (event.target as Element).closest<HTMLElement>('[data-action]');
+    if (!button) return;
+    state = reduce(state, button.dataset.action!, Number(button.dataset.phone));
+    const server: number[] = state.server;
+    for (const list of demo.querySelectorAll<HTMLElement>('[data-device]')) {
+      const plays = state.phones[Number(list.dataset.device)] ?? server;
+      [...list.children].forEach((item, i) => {
+        item.classList.toggle('on', plays.includes(i + 1));
+        item.classList.toggle('pending', plays.includes(i + 1) && !server.includes(i + 1));
+      });
+    }
+    const full = String(state.phones.flat().includes(SLOTS));
+    demo.querySelectorAll('[data-action=record]').forEach((item) => item.setAttribute('aria-disabled', full));
+    demo.querySelector('[role=status]')!.textContent = messages[state.status].replace('{n}', String(state.n));
+  });
+</script>
+
+<style>
+  .devices { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem clamp(1rem, 2.5vw, 2rem); }
+  .server { grid-column: 1 / -1; order: 1; }
+  h3 { font-size: var(--text-m); letter-spacing: 0; font-stretch: 100%; }
+  ol { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin: 0.75rem 0 0; padding: 0; list-style: none; }
+  li { display: grid; place-items: center; height: 2.75rem; border-radius: 3px; background: var(--field); font-weight: 650; font-stretch: 85%; transition: background-color 0.2s, color 0.2s; }
+  li > span { visibility: hidden; }
+  li.on { background: var(--chalk); color: var(--field-deep); }
+  li.pending { background: var(--foul); color: var(--ink); }
+  li.on > span { visibility: visible; }
+  small { font-size: 0.6875rem; font-weight: 500; }
+  .device p { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.75rem; }
+  .device button { flex: 1; justify-content: center; padding-inline: 0.5rem; }
+  .foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem 1.5rem; margin-top: 1.25rem; }
+  [role='status'] { flex: 1 1 16rem; min-height: 3.2em; display: grid; align-content: center; }
+  .note { margin-top: 0.5rem; }
+  @media (min-width: 44rem) {
+    .devices { grid-template-columns: repeat(3, 1fr); }
+    .server { grid-column: auto; order: 0; }
+  }
+  @media (max-width: 26rem) {
+    small { display: none; }
+    .device button { font-size: 0.875rem; }
+  }
+</style>

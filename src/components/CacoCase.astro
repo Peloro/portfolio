@@ -1,0 +1,33 @@
+---
+import type { Content } from '../content/pt';
+import type { Cases } from '../content/cases.pt';
+import Bars from './Bars.astro';
+import CasePage from './CasePage.astro';
+import CaseSection from './CaseSection.astro';
+import Chat from './Chat.astro';
+import Steps from './Steps.astro';
+
+interface Props { t: Content; cases: Cases }
+const { t, cases } = Astro.props;
+const study = cases.caco;
+const { caco } = t.projects;
+---
+<CasePage t={t} cases={cases} study={study} nextStudy={cases.inplay}>
+  <CaseSection {...study.reading}><Chat t={caco.chat} /></CaseSection>
+  <CaseSection heading={study.flow.heading} wide>
+    <Steps items={study.flow.steps} />
+    <p>{study.flow.after}</p>
+  </CaseSection>
+  <CaseSection heading={study.evaluation.heading} wide>
+    <div class="pair"><Bars t={caco.bars} /><Bars t={study.evaluation.fresh} /></div>
+    <p>{study.evaluation.after}</p>
+  </CaseSection>
+  <CaseSection heading={study.history.heading} wide>
+    <Steps items={study.history.items} />
+  </CaseSection>
+</CasePage>
+
+<style>
+  .pair { display: grid; gap: 2.5rem clamp(2rem, 6vw, 6rem); }
+  @media (min-width: 56rem) { .pair { grid-template-columns: 1fr 1fr; } }
+</style>

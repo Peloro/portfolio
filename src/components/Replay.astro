@@ -1,0 +1,87 @@
+---
+import type { Cases } from '../content/cases.pt';
+import { replay, results } from '../scripts/replay.js';
+interface Props { t: Cases['inplay']['rules']['demo'] }
+const { t } = Astro.props;
+const plays = ['single', 'out', 'walk', 'double', 'out'];
+const states = replay(plays);
+const options = results as (keyof typeof t.options)[];
+---
+<div>
+  <table class="replay">
+    <caption><strong>{t.caption}</strong> <span>{t.note}</span></caption>
+    <thead>
+      <tr><th scope="col">{t.play}</th><th scope="col">{t.result}</th><th scope="col">{t.outs}</th><th scope="col">{t.runs}</th></tr>
+    </thead>
+    <tbody>
+      {plays.map((play, i) => (
+        <tr>
+          <th scope="row">{i + 1}</th>
+          <td>
+            <select aria-label={`${t.result}, ${t.play.toLowerCase()} ${i + 1}`} autocomplete="off">
+              {options.map((option) => <option value={option} selected={option === play}>{t.options[option]}</option>)}
+            </select>
+          </td>
+          <td><output data-key="outs">{states[i]?.outs}</output></td>
+          <td><output data-key="runs">{states[i]?.runs}</output></td>
+        </tr>
+      ))}
+    </tbody>
+  </table>
+</div>
+
+<script>
+  import { replay } from '../scripts/replay.js';
+
+  const table = document.querySelector<HTMLTableElement>('.replay')!;
+  const selects = [...table.querySelectorAll('select')];
+  table.addEventListener('change', () => {
+    replay(selects.map((select) => select.value)).forEach((state, i) => {
+      for (const cell of selects[i].closest('tr')!.querySelectorAll<HTMLOutputElement>('output')) {
+        // A play after the third out never happened.
+        const value = state ? String(state[cell.dataset.key as 'outs' | 'runs']) : '-';
+        if (cell.textContent === value) continue;
+        cell.textContent = value;
+        cell.getAnimations().forEach((animation) => animation.cancel());
+        if (matchMedia('(prefers-reduced-motion: no-preference)').matches) {
+          cell.animate([{ backgroundColor: '#f4b942', color: '#111a2b' }, {}], { duration: 900, easing: 'ease-in' });
+        }
+      }
+    });
+  });
+</script>
+
+<style>
+  div { padding: clamp(1rem, 2.5vw, 2rem); border-radius: 6px; background: var(--field-deep); color: var(--chalk); --focus: var(--foul); }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  caption { padding-bottom: 1rem; text-align: left; }
+  caption span { display: inline-block; color: var(--chalk-muted); }
+  th, td { padding: 0.5rem 0.5rem 0.5rem 0; text-align: left; font-weight: 400; }
+  thead th { font-size: var(--text-s); color: var(--chalk-muted); }
+  tbody tr { border-top: 1px solid var(--field); }
+  th:nth-child(n + 3), td:nth-child(n + 3) { padding-right: 0; text-align: center; }
+  select {
+    min-height: 2.75rem;
+    max-width: 100%;
+    padding: 0 0.75rem;
+    border: 1px solid var(--field-line);
+    border-radius: 4px;
+    background: var(--field);
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+  }
+  select:hover { border-color: var(--chalk); }
+  output { display: inline-grid; place-items: center; width: 2.5rem; height: 2.25rem; border-radius: 3px; font-size: 1.375rem; font-weight: 650; }
+  @media (max-width: 26rem) {
+    thead th { font-size: 0.8125rem; }
+    th, td { padding-right: 0.25rem; }
+    select { padding: 0 0.25rem; font-size: 1rem; }
+    output { width: 2rem; }
+  }
+  @media (max-width: 21rem) {
+    div { padding: 0.75rem; }
+    thead th { font-size: 0.75rem; }
+    output { width: 1.5rem; }
+  }
+</style>

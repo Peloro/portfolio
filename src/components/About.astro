@@ -1,0 +1,26 @@
+---
+import { Image } from 'astro:assets';
+import type { Content } from '../content/pt';
+import photo from '../assets/pedro.jpg';
+interface Props { t: Content['about'] }
+const { t } = Astro.props;
+---
+<section class="stage" id={t.id}>
+  <div class="wrap">
+    <Image src={photo} alt={t.photo} width={400} height={400} />
+    <div>
+      <h2>{t.heading}</h2>
+      {t.paragraphs.map((text) => <p>{text}</p>)}
+    </div>
+  </div>
+</section>
+
+<style>
+  .wrap { display: grid; gap: 2rem clamp(2.5rem, 6vw, 6rem); align-items: center; }
+  img { width: min(100%, 14rem); border-radius: 6px; }
+  p { max-width: 46ch; margin-top: 1.25rem; font-size: var(--text-l); line-height: 1.5; }
+  @media (min-width: 48rem) {
+    .wrap { grid-template-columns: 2fr 3fr; }
+    img { width: 100%; max-width: 20rem; }
+  }
+</style>

@@ -1,0 +1,97 @@
+---
+import type { Content } from '../content/pt';
+interface Props { t: Content; otherPath?: string }
+const { t, otherPath = t.otherLang.path } = Astro.props;
+---
+<header class="on-field">
+  <div class="wrap">
+    <nav aria-label={t.navLabel}>
+      <ul><li><a href={`${t.path}#top`}>{t.home}</a></li>{t.nav.map((item) => <li><a href={item.href}>{item.label}</a></li>)}</ul>
+    </nav>
+    <a href={otherPath} aria-label={t.otherLang.name} lang={t.otherLang.lang} hreflang={t.otherLang.lang}>{t.otherLang.label}</a>
+  </div>
+</header>
+
+<script>
+  // The bottom border is the base path: each section is a base, and a runner line advances to the one being read.
+  const header = document.querySelector('header')!;
+  const links = [...header.querySelectorAll<HTMLAnchorElement>('nav a')];
+  // Home is the page itself (#top), so it is always reached: the first base.
+  // Only sections on this page; on case pages the links lead back home and nothing is tracked.
+  const path = (pathname: string) => pathname.replace(/\/$/, '');
+  const stops = links.flatMap((link) => {
+    const section = path(link.pathname) === path(location.pathname) && (link.hash === '#top' ? document.body : document.getElementById(link.hash.slice(1)));
+    return section ? [{ link, section }] : [];
+  });
+  let current = -2;
+
+  function update() {
+    const bottom = innerHeight + scrollY >= document.documentElement.scrollHeight - 2;
+    const reached = bottom ? stops.length - 1 : stops.findLastIndex(({ section }) => section.getBoundingClientRect().top <= innerHeight * 0.45);
+    if (reached === current) return;
+    current = reached;
+    stops.forEach(({ link }, i) => {
+      link.classList.toggle('reached', i <= reached);
+      if (i === reached) link.setAttribute('aria-current', 'location');
+      else link.removeAttribute('aria-current');
+    });
+    const base = stops[reached]?.link.getBoundingClientRect();
+    // At the last base (Contato) the runner goes all the way: the line fills the whole border.
+    const last = reached === stops.length - 1 && stops.length > 1;
+    header.style.setProperty('--run', last ? '100%' : base ? `${base.left + base.width / 2}px` : '0px');
+  }
+
+  if (stops.length) {
+    let queued = false;
+    addEventListener('scroll', () => queued || (queued = true, requestAnimationFrame(() => { queued = false; update(); })), { passive: true });
+    addEventListener('resize', () => { current = -2; update(); });
+    update();
+  }
+</script>
+
+<style>
+  /* Exactly --header tall: the hero's height and scroll-padding are computed from it. */
+  header { position: sticky; top: 0; z-index: 1; height: var(--header); border-bottom: 1px solid var(--field-line); }
+  /* The runner: a chalk-yellow line along the border, from the left edge to the current base. */
+  header::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    bottom: -1px;
+    width: var(--run, 0px);
+    height: 1px;
+    background: var(--foul);
+    transition: width 0.7s cubic-bezier(0.65, 0, 0.25, 1);
+  }
+  .wrap { height: 100%; display: flex; align-items: stretch; justify-content: space-between; gap: 1rem; font-size: var(--text-s); }
+  nav, ul { height: 100%; }
+  ul { display: flex; gap: clamp(0.75rem, 3vw, 2rem); }
+  a { display: flex; align-items: center; height: 100%; text-decoration: none; }
+  a:hover { text-decoration: underline; }
+
+  nav a { position: relative; color: var(--chalk-muted); transition: color 0.2s; }
+  nav a:hover, nav a.reached { color: var(--chalk); }
+  nav a[aria-current] { text-decoration: none; }
+  /* Each link's base sits on the border line, centred under the label. */
+  nav a::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    bottom: -1px;
+    width: 7px;
+    height: 7px;
+    border: 1px solid var(--field-line);
+    background: var(--field);
+    translate: -50% 50%;
+    rotate: 45deg;
+    transition: background-color 0.3s 0.4s, border-color 0.3s 0.4s, scale 0.3s;
+  }
+  nav a:hover::after { border-color: var(--chalk); }
+  nav a.reached::after { border-color: var(--foul); background: var(--foul); }
+  nav a[aria-current]::after { scale: 1.35; }
+
+  @media (max-width: 26rem) {
+    .wrap { font-size: 0.875rem; gap: 0.5rem; padding-inline: 1rem; }
+    ul { gap: 0.7rem; }
+  }
+</style>
