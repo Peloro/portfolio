@@ -126,10 +126,10 @@ a:hover { text-decoration-thickness: 2px; }
 }
 .skip:focus { transform: none; }
 
-/* Settles on a whole screen when scrolling stops near one; taller screens still scroll freely. */
+/* Settles on a new screen when scrolling stops near it; screens already seen (see Crew) and taller ones scroll freely. */
 @media (min-width: 60rem) and (min-height: 40rem) and (prefers-reduced-motion: no-preference) {
   html { scroll-snap-type: y proximity; }
-  .stage { scroll-snap-align: start; }
+  .stage:not(.seen) { scroll-snap-align: start; }
 }
 
 @media (prefers-reduced-motion: no-preference) {

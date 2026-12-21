@@ -106,7 +106,7 @@ const { t } = Astro.props;
     });
     // One play on its own once the entrance is over, so visitors see the field can be used.
     // shortcut: fixed delay matched to Crew's hero timing (~6.5s), tie it to Crew's end if that timing changes.
-    const entrance = document.documentElement.classList.contains('building') ? 7200 : 1200;
+    const entrance = document.documentElement.classList.contains('building') && !svg.closest('.seen') ? 7200 : 1200;
     setTimeout(() => !played && svg.getClientRects().length && hit(300, 72), entrance);
   }
 </script>
