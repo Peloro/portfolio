@@ -338,8 +338,8 @@
       bases.forEach((base) => work.push(base.animate([{ opacity: 0 }, { opacity: 0 }], { duration: total })));
     }
 
-    // Nobody should wait for the show: a click or the keyboard finishes it.
-    for (const event of ['pointerdown', 'focusin']) stage.addEventListener(event, () => work.forEach((animation) => animation.finish()), { once: true });
+    // Nobody should wait for the show: a click or the keyboard finishes it. Not pointerdown, which also fires when a swipe starts.
+    for (const event of ['click', 'focusin']) stage.addEventListener(event, () => work.forEach((animation) => animation.finish()), { once: true });
     Promise.allSettled(work.map((animation) => animation.finished)).then(() => {
       site.remove();
       markSeen(stage);
