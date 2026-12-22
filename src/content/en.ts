@@ -225,7 +225,7 @@ const en: Content = {
     groups: [
       {
         name: 'Languages',
-        items: [['TypeScript', 'inplay'], ['JavaScript', 'inplay'], ['Python', 'caco overtone pets'], ['C++', 'robot'], ['SQL', 'caco']],
+        items: [['TypeScript', 'inplay'], ['JavaScript', 'inplay'], ['Python', 'caco warthog overtone pets'], ['C++', 'robot warthog'], ['SQL', 'caco']],
       },
       {
         name: 'Web and mobile',
