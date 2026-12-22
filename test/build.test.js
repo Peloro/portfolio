@@ -1,26 +1,34 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { freeSpot, plan, readingOrder } from '../src/scripts/build.js';
+import { effort, freeSpot, plan, readingOrder } from '../src/scripts/build.js';
 
-test('every piece gets built, close to the limit, and no worker is in two places', () => {
-  const jobs = plan(17, 3, 1500);
+const mixed = (count) => Array.from({ length: count }, (_, i) => [0.5, 1, 2, 0.7][i % 4]);
+
+test('every piece gets built within the limit', () => {
+  const jobs = plan(mixed(17), 3, 1500);
   assert.equal(jobs.length, 17);
-  assert.ok(Math.max(...jobs.map((job) => job.end)) < 1500 * 1.1);
-  for (const worker of [0, 1, 2]) {
-    const own = jobs.filter((job) => job.worker === worker);
-    own.slice(1).forEach((job, i) => assert.ok(job.start >= own[i].end));
-  }
-  assert.deepEqual(plan(0, 3, 1500), []);
+  assert.ok(Math.max(...jobs.map((job) => job.end)) < 1500.001);
+  assert.deepEqual(plan([], 3, 1500), []);
 });
 
 test('rounding never makes a worker start before finishing, which browsers reject', () => {
-  for (const crew of [2, 4]) for (let count = 1; count <= 40; count += 1) {
-    const jobs = plan(count, crew, 2800);
-    jobs.forEach((job, i) => {
-      assert.ok(job.start <= job.trace && job.trace <= job.end);
-      if (jobs[i + crew]) assert.ok(jobs[i + crew].start >= job.end, `${count} pieces, crew of ${crew}`);
-    });
+  for (const crew of [1, 2, 4, 7]) for (let count = 1; count <= 40; count += 1) {
+    const jobs = plan(mixed(count), crew, 2800);
+    for (let worker = 0; worker < crew; worker += 1) {
+      const own = jobs.filter((job) => job.worker === worker);
+      own.forEach((job, i) => {
+        assert.ok(job.start <= job.trace && job.trace <= job.end);
+        if (i) assert.ok(job.start >= own[i - 1].end, `${count} pieces, crew of ${crew}`);
+      });
+    }
   }
+});
+
+test('bigger pieces take longer, and whoever finishes first takes the next one', () => {
+  assert.ok(effort({ w: 150, h: 45 }) < effort({ w: 600, h: 400 }));
+  const jobs = plan([2, 0.5, 0.5], 2, 9000);
+  assert.ok(jobs[0].end - jobs[0].trace > jobs[1].end - jobs[1].trace);
+  assert.deepEqual(jobs.map((job) => job.worker), [0, 1, 1]);
 });
 
 test('a label moves away from neighbours and is dropped when there is no room', () => {

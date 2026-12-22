@@ -1,19 +1,24 @@
-// Milliseconds for one diamond to reach an element and to draw its outline. Raise both to slow everything down.
+// Milliseconds for one diamond to reach an element and to build one of average size. Raise both to slow everything down.
 const TRAVEL = 340;
 const TRACE = 680;
 
-/** Splits the pieces among the crew and times each job so the whole stage is done within `limit` ms. */
-export function plan(count, crew, limit, pace = 1) {
-  const rounds = Math.ceil(count / crew);
-  const step = Math.min((TRAVEL + TRACE) * pace, limit / Math.max(rounds, 1));
-  const travel = (step * TRAVEL) / (TRAVEL + TRACE);
-  return Array.from({ length: count }, (_, i) => {
-    // Same expression for an end and the next start, so rounding cannot make them overlap.
-    const startOf = (round) => round * step + (i % crew) * (step / crew / 2);
-    const round = Math.floor(i / crew);
-    const start = startOf(round);
-    return { worker: i % crew, start, trace: start + travel, end: startOf(round + 1) };
+/** How much work a piece is: 1 for an average one, less for a button, more for a panel. */
+export const effort = ({ w, h }) => Math.min(2, Math.max(0.5, Math.sqrt(w * h) / 250));
+
+/** Hands each piece, in order, to whoever is free first, and fits the whole stage within `limit` ms. */
+export function plan(efforts, crew, limit, pace = 1) {
+  // Staggered starts, so the crew does not set off in step.
+  const free = Array.from({ length: crew }, (_, i) => (i * TRAVEL * pace) / crew);
+  const jobs = efforts.map((size) => {
+    const worker = free.indexOf(Math.min(...free));
+    const start = free[worker];
+    const trace = start + TRAVEL * pace;
+    const end = trace + TRACE * pace * size;
+    free[worker] = end;
+    return { worker, start, trace, end };
   });
+  const scale = Math.min(1, limit / Math.max(...jobs.map((job) => job.end), 1));
+  return jobs.map(({ worker, start, trace, end }) => ({ worker, start: start * scale, trace: trace * scale, end: end * scale }));
 }
 
 const overlaps = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;

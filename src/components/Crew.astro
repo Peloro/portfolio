@@ -14,7 +14,7 @@
   } catch {} // Storage can be blocked: every screen is then built again.
 </script>
 <script>
-  import { FORWARD, freeSpot, plan, readingOrder } from '../scripts/build.js';
+  import { FORWARD, effort, freeSpot, plan, readingOrder } from '../scripts/build.js';
 
   const STAGES = '.stage, .body > section, .body > figure';
   // Elements built as one piece; anything else is a wrapper to look into.
@@ -281,7 +281,7 @@
     const sized = Math.min(pieces.length, high, low + Math.round(pieces.length / 6) + Math.floor(Math.random() * 3));
     // On wide screens the hero keeps one diamond per base, so every base gets its landing.
     const crew = Math.max(1, sized, innerWidth < 640 ? 0 : bases.length);
-    const jobs = plan(pieces.length, crew, stage === stages[0] ? 5200 : 1800, stage === stages[0] ? 1.75 : 0.75);
+    const jobs = plan(pieces.map(({ box }) => effort(box)), crew, stage === stages[0] ? 2700 : 1800, stage === stages[0] ? 1.75 : 0.75);
     const total = Math.max(...jobs.map((job) => job.end), 0) + (bases.length ? LANDING : EXIT);
 
     const area = { w: origin.width, h: origin.height };
