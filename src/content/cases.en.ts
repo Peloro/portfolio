@@ -79,11 +79,33 @@ const cases: Cases = {
         options: { single: 'Single', double: 'Double', homer: 'Home run', walk: 'Walk', out: 'Out' },
       },
     },
+    setup: {
+      heading: 'How I use Claude Code',
+      paragraphs: ['The main agent delegates tasks to three subagents, each with its own job and model. Hooks are scripts that run on their own and enforce the project’s rules.'],
+      groups: [
+        {
+          name: 'Subagents',
+          items: [
+            ['Explorer, on Haiku', 'Finds code in the repository. Read-only.'],
+            ['Executor, on Sonnet', 'Applies edits already decided. If something is ambiguous, it stops and asks.'],
+            ['Verifier, on Haiku', 'Runs types, lint and tests. Reports failures without fixing them.'],
+          ],
+        },
+        {
+          name: 'Hooks',
+          items: [
+            ['Docs', 'When code changes, points to the parts of the docs that describe it.'],
+            ['Translations', 'Flags text missing in Portuguese, English or Spanish.'],
+            ['Checks', 'Stops the main agent from running the tests and has it delegate to the verifier.'],
+          ],
+        },
+      ],
+    },
     quality: {
       heading: 'From code to phone',
       steps: [
-        ['Code', 'I use Claude Code, with three agents on different models.'],
-        ['Hook', 'Blocks anything that has not been verified.'],
+        ['Code', 'I use Claude Code, with three subagents.'],
+        ['Hooks', 'Check the docs and the translations.'],
         ['Tests', 'Nearly 5,000, with Vitest and Playwright.'],
         ['CI', 'Runs on GitHub Actions.'],
         ['APK', 'Only built if CI passes.'],
@@ -99,7 +121,7 @@ const cases: Cases = {
         none: 'no release',
       },
     },
-    tools: ['TypeScript', 'React', 'Node.js', 'Express', 'MongoDB', 'IndexedDB', 'Capacitor', 'Firebase', 'Mercado Pago', 'Vitest', 'Playwright', 'GitHub Actions', 'Sentry'],
+    tools: ['TypeScript', 'React', 'Node.js', 'Express', 'MongoDB', 'IndexedDB', 'Capacitor', 'Firebase', 'Mercado Pago', 'Vitest', 'Playwright', 'GitHub Actions', 'Sentry', 'Claude Code'],
   },
 
   caco: {

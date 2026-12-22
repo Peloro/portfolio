@@ -44,6 +44,16 @@ const full = { widths: [480, 800, 1200, 1800], sizes: '(min-width: 80rem) 74rem,
     </div>
     <figcaption>{images.pairCaption}</figcaption>
   </figure>
+  <CaseSection {...study.setup}>
+    <div class="setup">
+      {study.setup.groups.map((group) => (
+        <div>
+          <h3>{group.name}</h3>
+          <dl>{group.items.map(([term, text]) => <div><dt>{term}</dt><dd>{text}</dd></div>)}</dl>
+        </div>
+      ))}
+    </div>
+  </CaseSection>
   <CaseSection heading={study.quality.heading} wide>
     <Steps items={study.quality.steps} />
     <Releases t={study.quality.releases} />
@@ -59,8 +69,11 @@ const full = { widths: [480, 800, 1200, 1800], sizes: '(min-width: 80rem) 74rem,
   dl { display: grid; gap: 1.75rem clamp(1.5rem, 4vw, 3.5rem); }
   dt { font-weight: 650; }
   dd { margin-top: 0.25rem; }
+  .setup { display: grid; gap: 2.5rem clamp(1.5rem, 4vw, 3.5rem); }
+  .setup dl { grid-template-columns: none; margin-top: 1.25rem; }
+  h3 { font-size: var(--text-l); }
   @media (min-width: 44rem) {
-    dl { grid-template-columns: 1fr 1fr; }
+    dl, .setup { grid-template-columns: 1fr 1fr; }
     .pair { grid-template-columns: 3.2fr 1fr; gap: clamp(1rem, 2.5vw, 2.5rem); }
   }
 </style>

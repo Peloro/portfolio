@@ -75,7 +75,7 @@ const en: Content = {
       imageGame: 'InPlay scoring screen: a field with positions and a button for each type of play',
       caption: 'Screen from InPlay’s public demo, with fictional teams and players.',
       did: 'I developed the app, the server, the offline sync, the rules engine and the billing through Mercado Pago, and I keep it all running in production.',
-      tools: ['TypeScript', 'React', 'Node.js', 'Express', 'MongoDB', 'IndexedDB', 'Capacitor', 'Vitest', 'Playwright', 'GitHub Actions'],
+      tools: ['TypeScript', 'React', 'Node.js', 'Express', 'MongoDB', 'IndexedDB', 'Capacitor', 'Vitest', 'Playwright', 'GitHub Actions', 'Claude Code'],
       caseLink: 'How InPlay works inside',
       links: [{ label: 'Open InPlay', href: 'https://inplaybaseball.vercel.app' }],
     },
@@ -237,7 +237,11 @@ const en: Content = {
       },
       {
         name: 'Testing and infrastructure',
-        items: [['Vitest', 'inplay'], ['Playwright', 'inplay'], ['GitHub Actions', 'inplay'], ['Sentry', 'inplay'], ['pytest', 'caco'], ['Git', 'inplay caco robot warthog overtone pets']],
+        items: [['Vitest', 'inplay'], ['Playwright', 'inplay'], ['GitHub Actions', 'inplay'], ['Sentry', 'inplay'], ['pytest', 'caco']],
+      },
+      {
+        name: 'Development tools',
+        items: [['Claude Code', 'inplay'], ['Subagents', 'inplay'], ['Hooks', 'inplay'], ['Git', 'inplay caco robot warthog overtone pets']],
       },
       { name: 'Robotics', items: [['ROS', 'warthog'], ['ESP-32', 'robot']] },
     ],
