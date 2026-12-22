@@ -7,7 +7,7 @@ const plays = ['single', 'out', 'walk', 'double', 'out'];
 const states = replay(plays);
 const options = results as (keyof typeof t.options)[];
 ---
-<div>
+<div class="panel">
   <table class="replay">
     <caption><strong>{t.caption}</strong> <span>{t.note}</span></caption>
     <thead>
@@ -52,7 +52,7 @@ const options = results as (keyof typeof t.options)[];
 </script>
 
 <style>
-  div { padding: clamp(1rem, 2.5vw, 2rem); border-radius: 6px; background: var(--field-deep); color: var(--chalk); --focus: var(--foul); }
+  div { padding: clamp(1rem, 2.5vw, 2rem); }
   table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
   caption { padding-bottom: 1rem; text-align: left; }
   caption span { display: inline-block; color: var(--chalk-muted); }

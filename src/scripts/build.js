@@ -5,16 +5,20 @@ const TRACE = 680;
 /** How much work a piece is: 1 for an average one, less for a button, more for a panel. */
 export const effort = ({ w, h }) => Math.min(2, Math.max(0.5, Math.sqrt(w * h) / 250));
 
-/** Hands each piece, in order, to whoever is free first, and fits the whole stage within `limit` ms. */
-export function plan(efforts, crew, limit, pace = 1) {
+/**
+ * Hands each piece, in order, to whoever is free first, and fits the whole stage within `limit` ms.
+ * `holders` has, per piece, the index of the earlier piece that must be finished first; -1 for none.
+ */
+export function plan(efforts, crew, limit, pace = 1, holders = []) {
   // Staggered starts, so the crew does not set off in step.
   const free = Array.from({ length: crew }, (_, i) => (i * TRAVEL * pace) / crew);
-  const jobs = efforts.map((size) => {
+  const ends = [];
+  const jobs = efforts.map((size, i) => {
     const worker = free.indexOf(Math.min(...free));
-    const start = free[worker];
+    const start = Math.max(free[worker], (ends[holders[i]] ?? 0) - TRAVEL * pace);
     const trace = start + TRAVEL * pace;
     const end = trace + TRACE * pace * size;
-    free[worker] = end;
+    free[worker] = ends[i] = end;
     return { worker, start, trace, end };
   });
   const scale = Math.min(1, limit / Math.max(...jobs.map((job) => job.end), 1));
@@ -41,7 +45,7 @@ export function freeSpot(box, size, taken, area) {
       [box.x - size.w - gap, box.y],
     ]
       .map(([x, y]) => ({ x, y, ...size }))
-      .find((spot) => spot.x >= 0 && spot.y >= 0 && spot.x + spot.w <= area.w && spot.y + spot.h <= area.h && !taken.some((other) => overlaps(spot, other))) ?? null
+      .find((spot) => spot.x >= area.x && spot.y >= area.y && spot.x + spot.w <= area.x + area.w && spot.y + spot.h <= area.y + area.h && !taken.some((other) => overlaps(spot, other))) ?? null
   );
 }
 

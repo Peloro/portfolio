@@ -31,13 +31,23 @@ test('bigger pieces take longer, and whoever finishes first takes the next one',
   assert.deepEqual(jobs.map((job) => job.worker), [0, 1, 1]);
 });
 
+test('nothing inside a container starts before the container is open', () => {
+  const holders = [-1, -1, 1, 1, 3, 3, -1];
+  for (const crew of [1, 3, 7]) {
+    const jobs = plan([1, 2, 0.5, 1, 0.5, 0.7, 1], crew, 1500, 1, holders);
+    holders.forEach((holder, i) => assert.ok(holder === -1 || jobs[i].trace >= jobs[holder].end - 0.001));
+    assert.ok(Math.max(...jobs.map((job) => job.end)) < 1500.001);
+  }
+});
+
 test('a label moves away from neighbours and is dropped when there is no room', () => {
-  const area = { w: 400, h: 300 };
+  const area = { x: 0, y: 0, w: 400, h: 300 };
   const box = { x: 50, y: 60, w: 200, h: 20 };
   const size = { w: 60, h: 12 };
   assert.deepEqual(freeSpot(box, size, [box], area), { x: 50, y: 45, w: 60, h: 12 });
   const heading = { x: 50, y: 35, w: 80, h: 22 };
   assert.deepEqual(freeSpot(box, size, [box, heading], area), { x: 190, y: 45, w: 60, h: 12 });
+  assert.deepEqual(freeSpot(box, size, [box], { x: 45, y: 55, w: 300, h: 200 }), { x: 253, y: 60, w: 60, h: 12 });
   assert.equal(freeSpot(box, size, [{ x: 0, y: 0, w: 400, h: 300 }], area), null);
 });
 

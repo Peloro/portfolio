@@ -15,7 +15,7 @@ const devices = [
     {devices.map(({ key, label, has }) => (
       <div class:list={['device', { server: key === 'server' }]}>
         <h3>{label}</h3>
-        <ol data-device={key}>
+        <ol data-device={key} data-whole>
           {plays.map(([code, name], i) => (
             <li class:list={{ on: has.includes(i + 1), pending: has.includes(i + 1) }}>
               <span><small>{i + 1}</small> <span aria-hidden="true">{code}</span><span class="sr-only">{name}</span></span>
@@ -23,10 +23,10 @@ const devices = [
           ))}
         </ol>
         {key !== 'server' && (
-          <p>
+          <div class="actions">
             <button class="control" type="button" data-action="record" data-phone={key} aria-label={`${t.record}, ${label}`}>{t.record}</button>
             <button class="control" type="button" data-action="send" data-phone={key} aria-label={`${t.send}, ${label}`}>{t.send}</button>
-          </p>
+          </div>
         )}
       </div>
     ))}
@@ -74,7 +74,7 @@ const devices = [
   li.pending { background: var(--foul); color: var(--ink); }
   li.on > span { visibility: visible; }
   small { font-size: 0.6875rem; font-weight: 500; }
-  .device p { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.75rem; }
+  .actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.75rem; }
   .device button { flex: 1; justify-content: center; padding-inline: 0.5rem; }
   .foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem 1.5rem; margin-top: 1.25rem; }
   [role='status'] { flex: 1 1 16rem; min-height: 3.2em; display: grid; align-content: center; }
